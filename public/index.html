@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>英语刷单词系统</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        /* 单词列表样式 */
+        .word-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--divider);
+            transition: background var(--transition-fast);
+        }
+        .word-item:hover { background: var(--surface-hover); }
+        .word-item:last-child { border-bottom: none; }
+        .word-info { flex: 1; }
+        .word-text { font-weight: 600; color: var(--text-primary); margin-right: 12px; }
+        .word-meaning { color: var(--text-secondary); font-size: 0.9rem; }
+        .wrong-count { color: var(--error); font-size: 0.85rem; }
+        
+        /* 练习页面样式 */
+        .practice-container { max-width: 600px; margin: 0 auto; }
+        .word-display { font-size: 3rem; font-weight: 700; color: var(--text-primary); margin-bottom: 8px; }
+        .word-display-cn { font-size: 1.8rem; font-weight: 600; color: var(--text-primary); margin-bottom: 8px; line-height: 1.4; }
+        .word-hint { color: var(--text-light); font-size: 1rem; margin-bottom: 16px; }
+        .word-subtitle { color: var(--text-secondary); font-size: 0.9rem; }
+        .answer-section { margin-top: 32px; }
+        .result-correct { color: var(--success); display: flex; align-items: center; gap: 8px; justify-content: center; font-size: 1.1rem; }
+        .result-wrong { color: var(--error); display: flex; align-items: center; gap: 8px; justify-content: center; flex-direction: column; }
+        .correct-answer { font-size: 0.95rem; color: var(--text-secondary); margin-top: 4px; }
+        .practice-controls { display: flex; gap: 12px; justify-content: center; margin-top: 24px; flex-wrap: wrap; }
+        
+        /* 单词卡片 */
+        .word-card-item { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            padding: 16px 20px; 
+            background: var(--surface); 
+            border-radius: var(--radius-md); 
+            border: 1px solid var(--border); 
+            margin-bottom: 12px;
+            transition: all var(--transition-fast);
+        }
+        .word-card-item:hover { box-shadow: var(--shadow-md); }
+        .word-card-item.wrong { border-left: 4px solid var(--error); }
+        .word-card-item.passed { border-left: 4px solid var(--success); }
+        .word-title { font-weight: 600; font-size: 1.1rem; color: var(--text-primary); }
+        .word-pos { color: var(--text-light); font-size: 0.85rem; margin: 2px 0; }
+        .word-meta { display: flex; align-items: center; gap: 12px; }
+        .wrong-badge { background: rgba(196, 164, 164, 0.2); color: #8A5A5A; padding: 4px 10px; border-radius: 12px; font-size: 0.8rem; }
+        .passed-badge { background: rgba(139, 154, 139, 0.2); color: var(--primary-dark); padding: 4px 10px; border-radius: 12px; font-size: 0.8rem; }
+        
+        /* 表单行 */
+        .form-row { display: flex; gap: 12px; align-items: flex-end; }
+        .form-row .form-group { flex: 1; }
+        
+        /* 设置区域 */
+        .setup-section { background: var(--surface); padding: 24px; border-radius: var(--radius-md); border: 1px solid var(--border); }
+        .setup-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 16px; color: var(--text-primary); }
+        
+        /* 完成页面 */
+        .complete-message { text-align: center; padding: 40px; }
+        .complete-message svg { width: 80px; height: 80px; color: var(--success); margin-bottom: 20px; }
+        .complete-message h2 { font-size: 1.5rem; color: var(--text-primary); margin-bottom: 12px; }
+        .complete-message p { color: var(--text-secondary); margin-bottom: 24px; }
+        
+        /* 快速添加 */
+        .quick-add { background: var(--surface-hover); padding: 16px; border-radius: var(--radius-md); margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <!-- Toast 容器 -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- 认证页面 -->
+    <div id="auth-container" class="auth-container">
+        <div id="auth-float-letters" class="auth-float-letters" aria-hidden="true"></div>
+
+        <div class="auth-layout">
+            <section class="auth-intro">
+                <div class="auth-intro-tag">EnglishPass</div>
+                <h2>智能英语刷词系统</h2>
+                <p>围绕个人词库、错题追踪与进度反馈设计，帮助你用稳定节奏把词汇真正记住。</p>
+                <div class="auth-intro-features">
+                    <div class="auth-feature-item">
+                        <strong>分角色权限</strong>
+                        <span>超级管理员 / 管理员 / 用户协同管理</span>
+                    </div>
+                    <div class="auth-feature-item">
+                        <strong>多模式练习</strong>
+                        <span>看英选中、看中选英、错题本、Pass 管理</span>
+                    </div>
+                    <div class="auth-feature-item">
+                        <strong>高效导入</strong>
+                        <span>支持模板下载、Excel 导入和手动批量添加</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="auth-panel">
+                <!-- 登录页面 -->
+                <div id="login-page" class="page">
+                    <div class="auth-box">
+                        <div class="auth-header">
+                            <div class="auth-logo">
+                                <span class="auth-logo-badge"></span>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                                </svg>
+                            </div>
+                            <h1>欢迎回来</h1>
+                            <p>登录账号，继续今天的词汇计划</p>
+                        </div>
+                        <form id="login-form">
+                            <div class="form-group">
+                                <label class="form-label">用户名</label>
+                                <input type="text" id="login-username" class="form-input" placeholder="请输入用户名" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">密码</label>
+                                <input type="password" id="login-password" class="form-input" placeholder="请输入密码" required>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-block btn-lg">登录</button>
+                        </form>
+                        <div class="auth-footer">
+                            还没有账号？<a href="#" id="show-register">立即注册</a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 注册页面 -->
+                <div id="register-page" class="page hidden">
+                    <div class="auth-box">
+                        <div class="auth-header">
+                            <div class="auth-logo">
+                                <span class="auth-logo-badge"></span>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
+                                    <circle cx="8.5" cy="7" r="4"/>
+                                    <path d="M20 8v6m3-3h-6"/>
+                                </svg>
+                            </div>
+                            <h1>创建账号</h1>
+                            <p>完成注册后即可开始建立专属词库</p>
+                        </div>
+                        <form id="register-form">
+                            <div class="form-group">
+                                <label class="form-label">用户名</label>
+                                <input type="text" id="reg-username" class="form-input" placeholder="请输入用户名" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">邮箱</label>
+                                <input type="email" id="reg-email" class="form-input" placeholder="请输入邮箱" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">密码</label>
+                                <input type="password" id="reg-password" class="form-input" placeholder="至少6个字符" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">确认密码</label>
+                                <input type="password" id="reg-confirm-password" class="form-input" placeholder="再次输入密码" required>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-block btn-lg">注册</button>
+                        </form>
+                        <div class="auth-footer">
+                            已有账号？<a href="#" id="show-login">立即登录</a>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- 主应用 -->
+    <div id="app-container" class="app-container hidden">
+        <aside id="app-sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-brand">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                    </svg>
+                    <div class="sidebar-brand-text">
+                        <strong>英语刷单词</strong>
+                        <small>EnglishPass</small>
+                    </div>
+                </div>
+                <button id="sidebar-close" class="sidebar-close" type="button" aria-label="关闭导航">×</button>
+            </div>
+
+            <div class="sidebar-nav">
+                <a href="#" class="nav-link active" data-page="dashboard-page" data-tip="首页">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                    <span class="nav-text">首页</span>
+                </a>
+                <a href="#" class="nav-link" data-page="practice-page" data-tip="刷单词">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span class="nav-text">刷单词</span>
+                </a>
+                <a href="#" class="nav-link" data-page="words-page" data-tip="单词管理">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    <span class="nav-text">单词管理</span>
+                </a>
+                <a href="#" class="nav-link admin-only hidden" data-page="admin-page" data-tip="用户管理">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+                    <span class="nav-text">用户管理</span>
+                    <span id="reset-requests-badge" class="badge badge-error" style="display:none; margin-left:4px;">0</span>
+                </a>
+            </div>
+
+            <div class="sidebar-actions">
+                <a href="#" class="nav-link" id="change-password-btn" data-tip="修改密码">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+                    <span class="nav-text">修改密码</span>
+                </a>
+                <a href="#" class="nav-link" id="logout-btn" data-tip="退出登录">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4m8 12l4-4m0 0l-4-4m4 4H9"/></svg>
+                    <span class="nav-text">退出登录</span>
+                </a>
+            </div>
+        </aside>
+
+        <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+        <div class="app-main">
+            <div id="app-float-letters" class="app-float-letters" aria-hidden="true"></div>
+            <header class="topbar">
+                <button id="sidebar-toggle" class="sidebar-toggle" type="button" aria-label="展开导航">☰</button>
+                <h1 class="topbar-title">英语刷单词系统</h1>
+            </header>
+
+            <main class="main-content">
+            <!-- 仪表盘 -->
+            <div id="dashboard-page" class="page">
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">欢迎回来，<span id="user-name">用户</span>！</h2>
+                            <p class="card-subtitle">您的角色：<span id="user-role">普通用户</span></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-value" id="stat-total">0</div>
+                        <div class="stat-label">总单词数</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="stat-passed">0</div>
+                        <div class="stat-label">已掌握</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="stat-wrong">0</div>
+                        <div class="stat-label">需复习</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="stat-learning">0</div>
+                        <div class="stat-label">学习中</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">掌握进度</h3>
+                        <span id="stat-rate">0%</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">最近添加的单词</h3>
+                        </div>
+                        <div id="recent-words">
+                            <div class="empty-state">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                                <h3>还没有单词</h3>
+                                <p>快去导入一些单词开始学习吧</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">错题预览</h3>
+                            <a href="#" id="view-all-wrong-book" class="btn btn-sm btn-outline">查看全部</a>
+                        </div>
+                        <div id="wrong-book-preview">
+                            <p style="color: var(--text-light); text-align: center;">暂无错题</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 练习页面 -->
+            <div id="practice-page" class="page hidden">
+                <div class="practice-container">
+                    <!-- 设置界面 -->
+                    <div id="practice-setup">
+                        <div class="card">
+                            <div class="card-header">
+                                <h2 class="card-title">开始练习</h2>
+                            </div>
+                            <div class="setup-section">
+                                <div class="setup-title">练习模式</div>
+                                <div class="form-group">
+                                    <label class="form-label">题目类型</label>
+                                    <select id="practice-type" class="form-select">
+                                        <option value="en-to-cn">看英文选中文</option>
+                                        <option value="cn-to-en">看中文选英文</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">出题顺序</label>
+                                    <select id="practice-order" class="form-select">
+                                        <option value="order">按导入顺序</option>
+                                        <option value="random">随机顺序</option>
+                                    </select>
+                                </div>
+                                <button id="start-practice-btn" class="btn btn-primary btn-block btn-lg">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;"><path d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                    开始练习
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 标签页 -->
+                        <div class="card" style="margin-top: 20px;">
+                            <div class="tabs">
+                                <button class="tab active" data-tab="wrong-book">错题本</button>
+                                <button class="tab" data-tab="passed">已掌握</button>
+                            </div>
+                            
+                            <div class="tab-content" data-tab="wrong-book">
+                                <div id="wrong-book-list">
+                                    <div class="empty-state">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+                                        <h3>暂无错题</h3>
+                                        <p>恭喜你，还没有答错的单词！</p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="tab-content hidden" data-tab="passed">
+                                <div id="passed-words-list">
+                                    <div class="empty-state">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-5"/></svg>
+                                        <h3>暂无已掌握单词</h3>
+                                        <p>练习时答对的单词可以标记为"熟知"，将在这里显示</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 练习界面 -->
+                    <div id="practice-session" class="hidden">
+                        <div class="card">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+                                <span style="color:var(--text-secondary);">进度: <span id="progress-text">1 / 10</span></span>
+                                <button id="end-practice-btn" class="btn btn-sm btn-outline">结束练习</button>
+                            </div>
+                            <div class="progress-bar" style="margin-bottom:32px;">
+                                <div class="progress-fill" id="practice-progress-bar" style="width: 0%"></div>
+                            </div>
+                            
+                            <div class="word-card" id="practice-card">
+                                <div class="word-display">Loading...</div>
+                            </div>
+                            
+                            <div class="answer-section">
+                                <div class="form-group">
+                                    <input type="text" id="answer-input" class="form-input" placeholder="请输入答案" style="text-align:center; font-size:1.2rem; padding:16px;">
+                                </div>
+                                <div id="answer-result" style="margin:16px 0; min-height:40px;"></div>
+                                <div class="practice-controls">
+                                    <button id="submit-answer-btn" class="btn btn-primary btn-lg">提交答案</button>
+                                    <button id="pass-btn" class="btn btn-accent btn-lg hidden">标记熟知 (Pass)</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 完成界面 -->
+                    <div id="practice-complete" class="hidden">
+                        <div class="card">
+                            <div class="complete-message">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-5"/></svg>
+                                <h2>练习完成！</h2>
+                                <p>您已完成所有单词的练习</p>
+                                <button id="restart-practice-btn" class="btn btn-primary btn-lg">重新开始</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 单词管理页面 -->
+            <div id="words-page" class="page hidden">
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">单词管理</h2>
+                            <p class="card-subtitle">管理您的单词库</p>
+                        </div>
+                        <div style="display:flex; gap:8px;">
+                            <button id="import-btn" class="btn btn-secondary">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;"><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 11l5 5 5-5M12 4v12"/></svg>
+                                导入Excel
+                            </button>
+                            <button id="batch-add-btn" class="btn btn-outline">批量添加</button>
+                        </div>
+                    </div>
+
+                    <!-- 快速添加 -->
+                    <div class="quick-add">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label">单词</label>
+                                <input type="text" id="add-word" class="form-input" placeholder="英文单词">
+                            </div>
+                            <div class="form-group" style="max-width:120px;">
+                                <label class="form-label">词性</label>
+                                <input type="text" id="add-pos" class="form-input" placeholder="如: n.">
+                            </div>
+                            <div class="form-group" style="flex:2;">
+                                <label class="form-label">词义</label>
+                                <input type="text" id="add-meaning" class="form-input" placeholder="中文释义">
+                            </div>
+                            <button id="add-word-btn" class="btn btn-primary">添加</button>
+                        </div>
+                    </div>
+
+                    <!-- 搜索 -->
+                    <div class="form-group" style="margin-bottom:20px;">
+                        <input type="text" id="word-search" class="form-input" placeholder="搜索单词或释义...">
+                    </div>
+
+                    <!-- 单词列表 -->
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th style="width:60px;">#</th>
+                                    <th>单词</th>
+                                    <th style="width:100px;">词性</th>
+                                    <th>词义</th>
+                                    <th style="width:100px;">状态</th>
+                                    <th style="width:180px;">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="words-table-body"></tbody>
+                        </table>
+                        <div id="words-empty-state" class="empty-state hidden">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                            <h3>还没有单词</h3>
+                            <p>使用上方表单添加单词，或导入Excel文件</p>
+                        </div>
+                    </div>
+
+                    <div style="margin-top:20px; display:flex; justify-content:space-between;">
+                        <button id="clear-all-btn" class="btn btn-danger btn-sm">清空所有单词</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 用户管理页面 -->
+            <div id="admin-page" class="page hidden">
+                <div class="card">
+                    <div class="tabs">
+                        <button class="tab active" data-tab="users">用户列表</button>
+                        <button class="tab" data-tab="reset-requests">密码重置请求 <span id="reset-requests-badge-admin" class="badge badge-error" style="display:none;">0</span></button>
+                    </div>
+
+                    <div class="tab-content" data-tab="users">
+                        <div class="form-group" style="margin-bottom:20px;">
+                            <input type="text" id="user-search" class="form-input" placeholder="搜索用户名或邮箱...">
+                        </div>
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>用户名</th>
+                                        <th>邮箱</th>
+                                        <th>角色</th>
+                                        <th>状态</th>
+                                        <th>注册时间</th>
+                                        <th>最后登录</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="users-table-body"></tbody>
+                            </table>
+                            <div id="users-empty-state" class="empty-state hidden">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/></svg>
+                                <h3>没有用户数据</h3>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="tab-content hidden" data-tab="reset-requests">
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>用户名</th>
+                                        <th>邮箱</th>
+                                        <th>请求时间</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="reset-requests-body"></tbody>
+                            </table>
+                            <div id="reset-requests-empty" class="empty-state hidden">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg>
+                                <h3>没有待处理的请求</h3>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- 修改密码模态框 -->
+    <div id="change-password-modal" class="modal-overlay">
+        <div class="modal" style="max-width: 400px;">
+            <div class="modal-header">
+                <h3 class="modal-title">修改密码</h3>
+                <button class="modal-close" id="close-change-password">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="change-password-form">
+                    <div class="form-group">
+                        <label class="form-label">当前密码</label>
+                        <input type="password" id="current-password" class="form-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">新密码</label>
+                        <input type="password" id="new-password" class="form-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">确认新密码</label>
+                        <input type="password" id="confirm-new-password" class="form-input" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block">修改密码</button>
+                </form>
+                <hr style="margin: 20px 0; border: none; border-top: 1px solid var(--divider);">
+                <button id="request-reset-btn" class="btn btn-outline btn-block">忘记密码？通知管理员重置</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 编辑单词模态框 -->
+    <div id="edit-word-modal" class="modal-overlay">
+        <div class="modal" style="max-width: 450px;">
+            <div class="modal-header">
+                <h3 class="modal-title">编辑单词</h3>
+                <button class="modal-close" id="close-edit-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="edit-word-id">
+                <div class="form-group">
+                    <label class="form-label">单词</label>
+                    <input type="text" id="edit-word" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">词性</label>
+                    <input type="text" id="edit-pos" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">词义</label>
+                    <input type="text" id="edit-meaning" class="form-input" required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" id="close-edit-modal-btn">取消</button>
+                <button class="btn btn-primary" id="save-edit-word">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 批量添加模态框 -->
+    <div id="batch-modal" class="modal-overlay">
+        <div class="modal" style="max-width: 500px;">
+            <div class="modal-header">
+                <h3 class="modal-title">批量添加单词</h3>
+                <button class="modal-close" id="close-batch-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-bottom: 12px; color: var(--text-secondary);">每行一个单词，格式：单词,词义,词性（可选）</p>
+                <textarea id="batch-words" class="form-textarea" rows="10" placeholder="apple,苹果,n.&#10;run,跑,v.&#10;beautiful,美丽的,adj."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" id="cancel-batch-btn">取消</button>
+                <button class="btn btn-primary" id="save-batch-btn">添加</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 导入模态框 -->
+    <div id="import-modal" class="modal-overlay">
+        <div class="modal" style="max-width: 450px;">
+            <div class="modal-header">
+                <h3 class="modal-title">导入单词</h3>
+                <button class="modal-close" id="close-import-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="upload-area" id="upload-area">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                        <polyline points="17 8 12 3 7 8"/>
+                        <line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                    <p>点击或拖拽上传Excel文件</p>
+                    <p style="font-size: 0.85rem; color: var(--text-light);">支持 .xlsx, .xls 格式</p>
+                </div>
+                <input type="file" id="file-input" accept=".xlsx,.xls" style="display: none;">
+                <p style="margin-top: 16px; text-align: center;">
+                    <button id="download-template-btn" class="btn btn-sm btn-outline">下载导入模板</button>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 脚本 -->
+    <script src="/js/utils.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/dashboard.js"></script>
+    <script src="/js/words.js"></script>
+    <script src="/js/practice.js"></script>
+    <script src="/js/admin.js"></script>
+    <script>
+        const appContainer = document.getElementById('app-container');
+        const sidebarToggle = document.getElementById('sidebar-toggle');
+        const sidebarClose = document.getElementById('sidebar-close');
+        const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+        const isMobileView = () => window.innerWidth <= 768;
+
+        function setSidebarOpen(open) {
+            if (!appContainer) return;
+            appContainer.classList.toggle('sidebar-open', open);
+        }
+
+        function setSidebarCollapsed(collapsed) {
+            if (!appContainer) return;
+            appContainer.classList.toggle('sidebar-collapsed', collapsed);
+        }
+
+        function toggleSidebar() {
+            if (!appContainer) return;
+            if (isMobileView()) {
+                setSidebarOpen(!appContainer.classList.contains('sidebar-open'));
+            } else {
+                setSidebarCollapsed(!appContainer.classList.contains('sidebar-collapsed'));
+            }
+        }
+
+        sidebarToggle?.addEventListener('click', toggleSidebar);
+        sidebarClose?.addEventListener('click', () => {
+            if (isMobileView()) {
+                setSidebarOpen(false);
+            } else {
+                setSidebarCollapsed(true);
+            }
+        });
+        sidebarBackdrop?.addEventListener('click', () => setSidebarOpen(false));
+
+        // 页面导航事件
+        document.querySelectorAll('.nav-link[data-page]').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const pageId = link.dataset.page;
+                showPage(pageId);
+
+                if (isMobileView()) {
+                    setSidebarOpen(false);
+                }
+                
+                // 触发页面显示事件
+                const pageEl = document.getElementById(pageId);
+                if (pageEl) pageEl.dispatchEvent(new Event('show'));
+            });
+        });
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', async () => {
+            initAuth();
+            
+            // 检查登录状态
+            const isAuth = await checkAuth();
+            
+            if (isAuth) {
+                loadDashboard();
+            }
+        });
+    </script>
+</body>
+</html>
